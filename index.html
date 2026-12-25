@@ -1,0 +1,51 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>متجرنا</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f8fc;--card:#fff;--ink:#17183b;--line:#dfe1ee;--brand:#3b35c4;--sale:#c3214f;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#111228;--card:#1b1d3a;--ink:#eef0ff;--line:#33365c;--brand:#8e89ff;--sale:#ff7599}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,sans-serif}
+header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+header b{font-size:24px;margin-inline-end:auto}a{color:var(--brand)}main{max-width:1000px;margin:auto;padding:16px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;max-width:100%}
+button{cursor:pointer}button.go{background:var(--brand);border-color:var(--brand);color:var(--bg);font-weight:700}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-top:14px}
+.p{background:var(--card);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:4px}.p img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+del{opacity:.6}.sale{color:var(--sale);font-weight:800}form{display:grid;gap:8px;max-width:440px}.row{border-bottom:1px solid var(--line);padding:8px 0}
+</style>
+<header><b>متجرنا</b><a href="#">المنتجات</a><a href="#cart">السلة (<span id="n">0</span>)</a><a href="#track">تتبع طلبك</a>
+<a href="https://www.facebook.com/profile.php?id=61585918136721" target="_blank" rel="noopener">فيسبوك</a></header><main id="m"></main>
+<script>
+const $=s=>document.querySelector(s),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),da=n=>n.toLocaleString('fr-DZ')+' دج';
+let P=[],fees={},token='',cart={};try{cart=JSON.parse(localStorage.cart||'{}')}catch{}
+async function api(u,b){const r=await fetch('/api/'+u,b?{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(b)}:{headers:{Authorization:'Bearer '+token}}),j=await r.json();if(!r.ok)throw Error(j.error);return j}
+function save(){try{localStorage.cart=JSON.stringify(cart)}catch{}$('#n').textContent=Object.values(cart).reduce((a,b)=>a+b,0)}
+function setQty(id,q){const p=P.find(x=>x.id==id);q=Math.min(q,p?p.stock:0);if(q>0)cart[id]=q;else delete cart[id];save()}
+function form(el,fn){el.onsubmit=async ev=>{ev.preventDefault();const b=el.querySelector('button');b.disabled=true;try{await fn(Object.fromEntries(new FormData(el)))}catch(x){alert(x.message)}b.disabled=false}}
+const field=(n,l,v='',t='text',req='required')=>`<label>${l}<br><input name="${n}" type="${t}" value="${e(v)}" ${req}></label>`;
+function shop(){$('#m').innerHTML=`<h1>تسوّق الآن، وادفع عند الاستلام</h1><input id="q" placeholder="ابحث عن منتج"> <select id="c"><option value="">كل التصنيفات</option>${[...new Set(P.map(p=>p.category))].map(c=>`<option>${e(c)}</option>`).join('')}</select> <select id="s"><option value="">الأحدث</option><option value="1">السعر: الأقل</option><option value="-1">السعر: الأعلى</option></select><div class="grid" id="g"></div>`;
+ const draw=()=>{const q=$('#q').value.toLowerCase(),c=$('#c').value,s=+$('#s').value;let l=P.filter(p=>p.name.toLowerCase().includes(q)&&(!c||p.category===c));if(s)l.sort((a,b)=>s*(a.price-b.price));
+  $('#g').innerHTML=l.map(p=>`<article class="p">${p.image?`<img loading="lazy" src="${e(p.image)}" alt="${e(p.name)}">`:''}<b>${e(p.name)}</b><small>${e(p.description)}</small><span class="sale">${da(p.price)}</span>${p.old_price>p.price?`<span><del>${da(p.old_price)}</del> -${Math.round(100-p.price*100/p.old_price)}%</span>`:''}<button class="go" data-id="${p.id}" ${p.stock?'':'disabled'}>${p.stock?'أضف إلى السلة':'نفدت الكمية'}</button></article>`).join('')||'لا توجد منتجات مطابقة.';
+  $('#g').querySelectorAll('button').forEach(b=>b.onclick=()=>{setQty(b.dataset.id,(cart[b.dataset.id]||0)+1);b.textContent='أُضيف ✓'})};
+ $('#q').oninput=$('#c').onchange=$('#s').onchange=draw;draw()}
+function basket(){Object.keys(cart).forEach(id=>setQty(id,cart[id]));const l=Object.entries(cart).map(([id,q])=>({...P.find(p=>p.id==id),qty:q}));
+ if(!l.length)return $('#m').innerHTML='السلة فارغة. <a href="#">تصفح المنتجات</a>';
+ const sub=l.reduce((a,p)=>a+p.price*p.qty,0);
+ $('#m').innerHTML=l.map(p=>`<div class="row">${e(p.name)} (${da(p.price)}) <input type="number" min="0" max="${p.stock}" value="${p.qty}" data-id="${p.id}" style="width:80px"></div>`).join('')+`<h3 id="t"></h3><form>${field('name','الاسم الكامل')}${field('phone','الهاتف','','tel')}${field('wilaya','الولاية')}${field('address','البلدية والعنوان')}<select name="delivery"><option value="home">للمنزل (${da(fees.home)})</option><option value="desk">لمكتب التوصيل (${da(fees.desk)})</option></select><button class="go">تأكيد الطلب</button></form>`;
+ const f=$('#m form'),tot=()=>$('#t').textContent='الإجمالي مع التوصيل: '+da(sub+fees[f.delivery.value]);f.delivery.onchange=tot;tot();
+ $('#m').querySelectorAll('[data-id]').forEach(i=>i.onchange=()=>{setQty(i.dataset.id,+i.value);basket()});
+ form(f,async d=>{if(!confirm('تأكيد الطلب؟ '+$('#t').textContent))return;const r=await api('orders',{...d,items:l.map(p=>({id:p.id,qty:p.qty}))});cart={};save();P=(await api('products')).products;$('#m').innerHTML=`<h2>تم تسجيل طلبك</h2>رقم الطلب: <b>${e(r.id)}</b><br>المبلغ: ${da(r.total)}<br>احتفظ بالرقم لتتبع طلبك.`})}
+function track(){$('#m').innerHTML=`<form>${field('id','رقم الطلب')}${field('phone','الهاتف')}<button class="go">تتبع</button></form><h3 id="r"></h3>`;form($('#m form'),async d=>{const o=await api('track',d);$('#r').textContent='حالة الطلب: '+o.status})}
+async function admin(edit={}){if(!token){$('#m').innerHTML=`<form>${field('password','كلمة مرور الإدارة','','password')}<button class="go">دخول</button></form>`;return form($('#m form'),async d=>{token=(await api('login',d)).token;admin()})}
+ const O=await api('admin/orders'),S=['جديد','مؤكد','مشحون','مسلم','ملغى'];
+ $('#m').innerHTML=`<p>الطلبات: ${O.length} | مبيعات مسلّمة: ${da(O.filter(o=>o.status==='مسلم').reduce((a,o)=>a+o.total-o.fee,0))}</p><h2>${edit.id?'تعديل منتج':'إضافة منتج'}</h2><form>${field('name','الاسم',edit.name)}${field('category','التصنيف',edit.category)}${field('description','الوصف',edit.description,'text','')}${field('image','رابط الصورة (https)',edit.image,'url','')}${field('price','السعر',edit.price,'number')}${field('old_price','السعر قبل التخفيض',edit.old_price,'number','')}${field('stock','المخزون',edit.stock,'number')}<button class="go">حفظ المنتج</button></form>
+ <h2>المنتجات</h2>${P.map(p=>`<div class="row">${e(p.name)} (${p.stock}) <button data-edit="${p.id}">تعديل</button> <button data-del="${p.id}">حذف</button></div>`).join('')}
+ <h2>الطلبات</h2>${O.map(o=>`<div class="row"><b>${e(o.id)}</b> ${e(o.name)}، <a href="tel:${e(o.phone)}">${e(o.phone)}</a><br>${e(o.wilaya)}، ${e(o.address)} (${o.delivery==='desk'?'مكتب':'منزل'})<br>${JSON.parse(o.items).map(i=>e(i.name)+' ×'+i.qty).join('، ')} = ${da(o.total)}<br><select data-o="${e(o.id)}" ${o.status==='ملغى'?'disabled':''}>${S.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')}`;
+ const reload=async(u,b)=>{try{await api(u,b);P=(await api('products')).products;await admin()}catch(x){alert(x.message)}};
+ form($('#m form'),async d=>{await api('admin/product',{...d,id:edit.id});P=(await api('products')).products;await admin()});
+ $('#m').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{admin(P.find(p=>p.id==b.dataset.edit));scrollTo(0,0)});
+ $('#m').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirm('حذف المنتج؟')&&reload('admin/product',{id:b.dataset.del,remove:1}));
+ $('#m').querySelectorAll('[data-o]').forEach(s=>s.onchange=()=>reload('admin/status',{id:s.dataset.o,status:s.value}))}
+const route=()=>({'#cart':basket,'#track':track,'#admin':()=>admin()}[location.hash]||shop)();
+api('products').then(r=>{P=r.products;fees=r.fees;save();onhashchange=route;route()}).catch(x=>$('#m').textContent=x.message);
+$('#m').textContent='جار التحميل…';
+</script></html>
